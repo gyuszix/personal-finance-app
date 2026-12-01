@@ -11,6 +11,9 @@ come with a matching git tag (`vX.Y.Z`) and an entry here.
 ## [Unreleased]
 
 ### Changed
+- Mac: the app uses the Mac idiom (`UIDeviceFamily` 6) instead of the iPad
+  one, so macOS renders it at 100% instead of scaling everything to 77%
+  (#155)
 - `GET /transactions` uses keyset (cursor) pagination: pass the previous
   page's `nextCursor` as `cursor`. The cursor is opaque, authenticated and
   bound to the user, so a malformed, edited or borrowed one is a `400`.
@@ -197,6 +200,9 @@ together.
   taking the whole login down if Keychain access ever fails again
 
 ### Changed
+- Mac: the app uses the Mac idiom (`UIDeviceFamily` 6) instead of the iPad
+  one, so macOS renders it at 100% instead of scaling everything to 77%
+  (#155)
 - Integration tests run against a real Postgres 16 via Testcontainers
   instead of in-memory SQLite, with the schema built from the real
   migrations, so a broken migration fails the suite. Docker must be
@@ -228,6 +234,9 @@ together.
   refresh" - the app has never implemented that gesture (#45)
 
 ### Changed
+- Mac: the app uses the Mac idiom (`UIDeviceFamily` 6) instead of the iPad
+  one, so macOS renders it at 100% instead of scaling everything to 77%
+  (#155)
 - MAUI networking layer switched from hand-rolled `HttpClient` calls to
   a Refit-generated `IPersonalFinanceApi` client. Token attachment and
   refresh-on-401 now live in one `AuthRefreshHandler` instead of being
@@ -235,6 +244,9 @@ together.
   client so ViewModels didn't need to change
 
 ### Changed
+- Mac: the app uses the Mac idiom (`UIDeviceFamily` 6) instead of the iPad
+  one, so macOS renders it at 100% instead of scaling everything to 77%
+  (#155)
 - Registering now signs the user straight in instead of sending them
   back to the login page to re-type the same credentials
 - Login page has a Register button - the register route existed but
