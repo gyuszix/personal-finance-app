@@ -159,7 +159,7 @@ Same conventions as the other insights (sign-in, `month` validation, per-user ca
 
 ### `GET /api/v1/audit`
 
-Requires auth. The signed-in user's own security events, newest first. Paged like `/transactions`: `page` (default 1) and `pageSize` (1-200, default 50).
+Requires auth. The signed-in user's own security events, newest first. Offset-paged: `page` (default 1) and `pageSize` (1-200, default 50).
 
 **Response**
 ```json
@@ -238,14 +238,14 @@ All endpoints below require `Authorization: Bearer <token>` and are scoped to th
 
 ### `GET /api/v1/transactions`
 
-Paginated transaction list, optionally filtered by category.
+Transaction list, newest first, optionally filtered by category. Keyset (cursor) paginated (#146): pass the previous page's `nextCursor` as `cursor` to get the next page. Rows a sync adds above your position don't shift or repeat the pages after it.
 
 **Query params** (all optional)
 | Param | Type | Default | Notes |
 |---|---|---|---|
-| `page` | int | 1 | must be ≥ 1 |
+| `cursor` | string | (none) | `nextCursor` from the previous page. Omit for the first page. Opaque: don't build or parse it |
 | `pageSize` | int | 50 | must be 1–200 |
-| `category` | string | (none) | exact match against `categoryPrimary`, e.g. `GENERAL_MERCHANDISE` |
+| `category` | string | (none) | exact match against `categoryPrimary`, e.g. `GENERAL_MERCHANDISE`. Keep the same filters while following a cursor |
 
 **Response**
 ```json
@@ -253,13 +253,13 @@ Paginated transaction list, optionally filtered by category.
   "items": [
     { "transactionId": 1, "amount": 42.50, "description": "Coffee Shop", "date": "2026-09-01T00:00:00Z", "categoryPrimary": "FOOD_AND_DRINK" }
   ],
-  "page": 1,
-  "pageSize": 50,
-  "totalCount": 686,
+  "nextCursor": "CfDJ8...",
   "hasMore": true
 }
 ```
-- `400` — validation problem if `page`/`pageSize` out of range
+`nextCursor` is `null` (and `hasMore` `false`) on the last page. There's no total count: counting would scan every matching row, which is what the cursor avoids.
+
+- `400` — validation problem if `pageSize` is out of range, or `cursor` is malformed, tampered with, or was issued to another user. Start again from the first page.
 
 ### `GET /api/v1/transactions/summary`
 

@@ -28,7 +28,7 @@ public class UnlinkAccountTests(TestWebApplicationFactory factory) : IClassFixtu
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         var summary = await user.Client.GetFromJsonAsync<AccountsSummaryResponse>("/api/v1/accounts/summary");
         Assert.Equal([otherBank.AccountId], summary!.Accounts.Select(a => a.AccountId));
-        var transactions = await user.Client.GetFromJsonAsync<PagedResult<TransactionResponse>>("/api/v1/transactions");
+        var transactions = await user.Client.GetFromJsonAsync<CursorPage<TransactionResponse>>("/api/v1/transactions");
         Assert.Equal([kept.TransactionId], transactions!.Items.Select(t => t.TransactionId));
     }
 

@@ -142,11 +142,12 @@ public class ApiService(
         return (false, message);
     }
 
-    public async Task<PagedResult<TransactionResponse>> GetTransactionsAsync(
-        int page = 1, int pageSize = 50, string? category = null)
+    // Pass the previous page's NextCursor to continue; null starts at the top (#146).
+    public async Task<CursorPage<TransactionResponse>> GetTransactionsAsync(
+        string? cursor = null, int pageSize = 50, string? category = null)
     {
-        var response = await api.GetTransactionsAsync(page, pageSize, category);
-        return response.Content ?? new PagedResult<TransactionResponse>();
+        var response = await api.GetTransactionsAsync(cursor, pageSize, category);
+        return response.Content ?? new CursorPage<TransactionResponse>();
     }
 
     // Used to populate the category filter with categories the user actually has transactions in

@@ -45,8 +45,8 @@ public interface IPersonalFinanceApi
     Task<IApiResponse> RevokeAsync([Body] RefreshTokenRequest request);
 
     [Get("/api/v1/transactions")]
-    Task<ApiResponse<PagedResult<TransactionResponse>>> GetTransactionsAsync(
-        [Query] int page, [Query] int pageSize, [Query] string? category);
+    Task<ApiResponse<CursorPage<TransactionResponse>>> GetTransactionsAsync(
+        [Query] string? cursor, [Query] int pageSize, [Query] string? category);
 
     [Get("/api/v1/transactions/summary")]
     Task<ApiResponse<List<TransactionSummaryResponse>>> GetTransactionSummaryAsync();

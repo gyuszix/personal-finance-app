@@ -24,7 +24,7 @@ public class CategoryRuleTests(FakePlaidWebApplicationFactory factory) : IClassF
     }
 
     private static async Task<Dictionary<int, TransactionResponse>> TransactionsAsync(TestUser user) =>
-        (await user.Client.GetFromJsonAsync<PagedResult<TransactionResponse>>("/api/v1/transactions?pageSize=200"))!
+        (await user.Client.GetFromJsonAsync<CursorPage<TransactionResponse>>("/api/v1/transactions?pageSize=200"))!
             .Items.ToDictionary(t => t.TransactionId);
 
     [Fact]

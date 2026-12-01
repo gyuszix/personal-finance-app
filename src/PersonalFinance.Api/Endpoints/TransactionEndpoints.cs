@@ -19,6 +19,7 @@ public static class TransactionEndpoints
             [AsParameters] TransactionQueryParameters query,
             AppDbContext db,
             UserManager<User> userManager,
+            TransactionCursor cursors,
             HttpContext http,
             ILogger<Program> logger) =>
         {
@@ -32,14 +33,31 @@ public static class TransactionEndpoints
                 transactionsQuery = transactionsQuery.Where(t => t.CategoryPrimary == query.Category);
             }
 
-            var page = query.ResolvedPage;
-            var pageSize = query.ResolvedPageSize;
-            var totalCount = await transactionsQuery.CountAsync();
+            // Keyset pagination (#146): continue strictly after the last row
+            // of the previous page in (Date desc, TransactionId desc) order.
+            // TransactionId breaks ties between same-day rows, so nothing is
+            // skipped or repeated, and rows a sync inserts above the cursor
+            // don't shift the pages below it the way OFFSET did.
+            if (!string.IsNullOrEmpty(query.Cursor))
+            {
+                if (!cursors.TryDecode(query.Cursor, userId, out var afterDate, out var afterId))
+                {
+                    return Results.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        ["cursor"] = ["Cursor is not valid. Start again from the first page."]
+                    });
+                }
 
+                transactionsQuery = TransactionCursor.After(transactionsQuery, afterDate, afterId);
+            }
+
+            var pageSize = query.ResolvedPageSize;
+
+            // One extra row says whether another page exists without a COUNT.
             var transactions = await transactionsQuery
                 .OrderByDescending(t => t.Date)
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
+                .ThenByDescending(t => t.TransactionId)
+                .Take(pageSize + 1)
                 .Select(t => new TransactionResponse
                 {
                     TransactionId = t.TransactionId,
@@ -52,17 +70,22 @@ public static class TransactionEndpoints
                 })
                 .ToListAsync();
 
-            logger.LogInformation(
-                "Returned {Count} of {TotalCount} transactions for user {UserId} (page {Page}, category {Category})",
-                transactions.Count, totalCount, userId, page, query.Category ?? "(none)");
+            string? nextCursor = null;
+            if (transactions.Count > pageSize)
+            {
+                transactions.RemoveAt(pageSize);
+                var last = transactions[^1];
+                nextCursor = cursors.Encode(userId, last.Date, last.TransactionId);
+            }
 
-            return Results.Ok(new PagedResult<TransactionResponse>
+            logger.LogInformation(
+                "Returned {Count} transactions for user {UserId} (continued: {Continued}, more: {HasMore}, category {Category})",
+                transactions.Count, userId, query.Cursor is not null, nextCursor is not null, query.Category ?? "(none)");
+
+            return Results.Ok(new CursorPage<TransactionResponse>
             {
                 Items = transactions,
-                Page = page,
-                PageSize = pageSize,
-                TotalCount = totalCount,
-                HasMore = page * pageSize < totalCount
+                NextCursor = nextCursor
             });
         })
         .RequireAuthorization()

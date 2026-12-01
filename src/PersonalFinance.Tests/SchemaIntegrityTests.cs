@@ -2,14 +2,30 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PersonalFinance.Api.Data;
 using PersonalFinance.Api.Entities;
+using PersonalFinance.Api.Services;
 
 namespace PersonalFinance.Tests;
 
 // The indexes and foreign keys from docs/DB_INDEXES.md (#113).
 public class SchemaIntegrityTests(TestWebApplicationFactory factory) : IClassFixture<TestWebApplicationFactory>
 {
+    [Fact]
+    public void KeysetCursor_IsARowValueComparison_SoItCanSeekTheIndex()
+    {
+        using var scope = factory.SystemScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        // No signed-in user here, so the per-user filter would fail closed
+        // (WHERE FALSE) and EF would simplify the predicate away.
+        var sql = TransactionCursor.After(db.Transactions.IgnoreQueryFilters(), DateTime.UtcNow, 1)
+            .OrderByDescending(t => t.Date).ThenByDescending(t => t.TransactionId)
+            .ToQueryString();
+
+        Assert.Matches(@"\(\w+\.""Date"", \w+\.""TransactionId""\) < \(", sql);
+    }
+
     [Theory]
-    [InlineData("Transactions", "IX_Transactions_UserId_Date", "(\"UserId\", \"Date\")")]
+    [InlineData("Transactions", "IX_Transactions_UserId_Date_TransactionId", "(\"UserId\", \"Date\", \"TransactionId\")")]
     [InlineData("Transactions", "IX_Transactions_AccountId", "(\"AccountId\")")]
     [InlineData("Accounts", "IX_Accounts_UserId", "(\"UserId\")")]
     public async Task HotPathIndexes_Exist(string table, string index, string columns)
