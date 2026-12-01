@@ -28,10 +28,7 @@ public static class TransactionEndpoints
 
             var transactionsQuery = db.Transactions.AsQueryable();
 
-            if (!string.IsNullOrWhiteSpace(query.Category))
-            {
-                transactionsQuery = transactionsQuery.Where(t => t.CategoryPrimary == query.Category);
-            }
+            transactionsQuery = TransactionSearch.Apply(transactionsQuery, query);
 
             // Keyset pagination (#146): continue strictly after the last row
             // of the previous page in (Date desc, TransactionId desc) order.

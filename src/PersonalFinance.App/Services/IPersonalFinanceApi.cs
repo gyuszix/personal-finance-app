@@ -45,8 +45,12 @@ public interface IPersonalFinanceApi
     Task<IApiResponse> RevokeAsync([Body] RefreshTokenRequest request);
 
     [Get("/api/v1/transactions")]
+    // Dates and amounts are passed pre-formatted (TransactionFilter's *Query
+    // properties) so the device locale can't change them. Nulls are omitted.
     Task<ApiResponse<CursorPage<TransactionResponse>>> GetTransactionsAsync(
-        [Query] string? cursor, [Query] int pageSize, [Query] string? category);
+        [Query] string? cursor, [Query] int pageSize, [Query] string? category,
+        [Query] string? q = null, [Query] string? from = null, [Query] string? to = null,
+        [Query] int? accountId = null, [Query] string? minAmount = null, [Query] string? maxAmount = null);
 
     [Get("/api/v1/transactions/summary")]
     Task<ApiResponse<List<TransactionSummaryResponse>>> GetTransactionSummaryAsync();

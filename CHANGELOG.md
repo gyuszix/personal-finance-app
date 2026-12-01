@@ -10,6 +10,15 @@ come with a matching git tag (`vX.Y.Z`) and an entry here.
 
 ## [Unreleased]
 
+### Added
+- Transaction search and filters: free-text search on the description,
+  a date range, account, and an amount range (on the size of the amount,
+  so refunds match too), combined with the category filter and the
+  cursor. `GET /transactions` takes `q`, `from`, `to`, `accountId`,
+  `minAmount` and `maxAmount`. The Transactions screen gets a filter bar
+  with a debounced search box and Clear filters; out-of-order responses
+  are dropped so a slow search can't overwrite a newer one (#147)
+
 ### Changed
 - Mac: the app uses the Mac idiom (`UIDeviceFamily` 6) instead of the iPad
   one, so macOS renders it at 100% instead of scaling everything to 77%

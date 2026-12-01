@@ -7,42 +7,83 @@
              x:DataType="vm:TransactionsViewModel"
              Title="Transactions">
 
-    <Grid RowDefinitions="Auto, Auto, Auto, Auto, *">
+    <Grid RowDefinitions="Auto, Auto, Auto, Auto, Auto, Auto, *">
 
-        <Grid Grid.Row="0" ColumnDefinitions="*, Auto, Auto" Padding="15,12,15,0" ColumnSpacing="12">
-            <Picker Grid.Column="0"
+        <!-- Search and filters (#147). Row 0: what to look for; row 1: narrowing. -->
+        <Grid Grid.Row="0" ColumnDefinitions="*, 220, 220, Auto, Auto" Padding="15,12,15,0" ColumnSpacing="12">
+            <SearchBar Grid.Column="0"
+                       Placeholder="Search descriptions"
+                       Text="{Binding SearchText}"
+                       MaxLength="100"
+                       SemanticProperties.Description="Search transactions by description" />
+            <Picker Grid.Column="1"
+                    Title="Account"
+                    ItemsSource="{Binding Accounts}"
+                    SelectedItem="{Binding SelectedAccount}" />
+            <Picker Grid.Column="2"
                     Title="Category"
                     ItemsSource="{Binding Categories}"
                     SelectedItem="{Binding SelectedCategory}" />
-            <Button Grid.Column="1"
+            <Button Grid.Column="3"
                     Text="Refresh"
                     Style="{StaticResource GhostButton}"
                     Command="{Binding LoadTransactionsCommand}"
                     IsEnabled="{Binding IsNotLoading}" />
-            <Button Grid.Column="2"
+            <Button Grid.Column="4"
                     Text="Rules"
                     Style="{StaticResource GhostButton}"
                     Command="{Binding OpenRulesCommand}" />
         </Grid>
 
-        <Label Grid.Row="1"
+        <FlexLayout Grid.Row="1" Wrap="Wrap" AlignItems="Center" Padding="15,8,15,0">
+            <HorizontalStackLayout Spacing="6" Margin="0,0,18,0" VerticalOptions="Center">
+                <CheckBox IsChecked="{Binding UseDateRange}" VerticalOptions="Center"
+                          SemanticProperties.Description="Filter by date range" />
+                <Label Text="Dates" VerticalOptions="Center" />
+                <DatePicker Date="{Binding FromDate}" IsEnabled="{Binding UseDateRange}" VerticalOptions="Center"
+                            SemanticProperties.Description="From date" />
+                <Label Text="to" VerticalOptions="Center" TextColor="{StaticResource TextMuted}" />
+                <DatePicker Date="{Binding ToDate}" IsEnabled="{Binding UseDateRange}" VerticalOptions="Center"
+                            SemanticProperties.Description="To date" />
+            </HorizontalStackLayout>
+            <HorizontalStackLayout Spacing="6" Margin="0,0,18,0" VerticalOptions="Center">
+                <Label Text="Amount" VerticalOptions="Center" />
+                <Entry Placeholder="Min" Text="{Binding MinAmountText}" Keyboard="Numeric" WidthRequest="90"
+                       SemanticProperties.Description="Minimum amount" />
+                <Label Text="to" VerticalOptions="Center" TextColor="{StaticResource TextMuted}" />
+                <Entry Placeholder="Max" Text="{Binding MaxAmountText}" Keyboard="Numeric" WidthRequest="90"
+                       SemanticProperties.Description="Maximum amount" />
+            </HorizontalStackLayout>
+            <Button Text="Clear filters"
+                    Style="{StaticResource GhostButton}"
+                    Command="{Binding ClearFiltersCommand}"
+                    IsVisible="{Binding HasActiveFilters}" />
+        </FlexLayout>
+
+        <Label Grid.Row="2"
+               Text="{Binding FilterError}"
+               IsVisible="{Binding HasFilterError}"
+               Style="{StaticResource ErrorText}"
+               Padding="15,6,15,0" />
+
+        <Label Grid.Row="3"
                Text="{Binding OfflineStatusText}"
                IsVisible="{Binding IsOffline}"
                BackgroundColor="{StaticResource WarningSurface}"
                TextColor="{StaticResource Warning}"
                Padding="10,6" />
 
-        <Label Grid.Row="2"
+        <Label Grid.Row="4"
                Text="{Binding ErrorMessage}"
                IsVisible="{Binding HasError}"
                Style="{StaticResource ErrorText}"
                Padding="15,6" />
 
-        <ActivityIndicator Grid.Row="3"
+        <ActivityIndicator Grid.Row="5"
                            IsRunning="{Binding IsLoading}"
                            IsVisible="{Binding IsLoading}" />
 
-        <Label Grid.Row="4"
+        <Label Grid.Row="6"
                Text="{Binding EmptyMessage}"
                IsVisible="{Binding IsEmpty}"
                HorizontalOptions="Center"
@@ -50,7 +91,7 @@
                HorizontalTextAlignment="Center"
                Padding="30" />
 
-        <CollectionView Grid.Row="4"
+        <CollectionView Grid.Row="6"
                         IsVisible="{Binding HasTransactions}"
                         ItemsSource="{Binding Transactions}"
                         RemainingItemsThreshold="5"

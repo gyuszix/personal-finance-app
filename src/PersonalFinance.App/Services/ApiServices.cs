@@ -1,3 +1,4 @@
+using PersonalFinance.Shared;
 using System.Globalization;
 using PersonalFinance.Shared.DTOs;
 
@@ -142,11 +143,14 @@ public class ApiService(
         return (false, message);
     }
 
-    // Pass the previous page's NextCursor to continue; null starts at the top (#146).
+    // Pass the previous page's NextCursor to continue; null starts at the top
+    // (#146). Keep the same filter while following a cursor (#147).
     public async Task<CursorPage<TransactionResponse>> GetTransactionsAsync(
-        string? cursor = null, int pageSize = 50, string? category = null)
+        string? cursor = null, int pageSize = 50, TransactionFilter? filter = null)
     {
-        var response = await api.GetTransactionsAsync(cursor, pageSize, category);
+        var f = filter ?? TransactionFilter.None;
+        var response = await api.GetTransactionsAsync(cursor, pageSize, f.Category,
+            f.Search, f.FromQuery, f.ToQuery, f.AccountId, f.MinAmountQuery, f.MaxAmountQuery);
         return response.Content ?? new CursorPage<TransactionResponse>();
     }
 

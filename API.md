@@ -245,7 +245,13 @@ Transaction list, newest first, optionally filtered by category. Keyset (cursor)
 |---|---|---|---|
 | `cursor` | string | (none) | `nextCursor` from the previous page. Omit for the first page. Opaque: don't build or parse it |
 | `pageSize` | int | 50 | must be 1–200 |
-| `category` | string | (none) | exact match against `categoryPrimary`, e.g. `GENERAL_MERCHANDISE`. Keep the same filters while following a cursor |
+| `category` | string | (none) | exact match against `categoryPrimary`, e.g. `GENERAL_MERCHANDISE` |
+| `q` | string | (none) | 2–100 characters, found anywhere in the description, ignoring case. Literal: `%` and `_` aren't wildcards |
+| `from`, `to` | `yyyy-MM-dd` | (none) | inclusive days (UTC). `from` must not be after `to` |
+| `accountId` | int | (none) | one of your accounts. Someone else's id just matches nothing |
+| `minAmount`, `maxAmount` | decimal | (none) | 0–1,000,000,000, inclusive, on the **size** of the amount: `20`–`50` finds a $30 purchase and a $30 refund. `minAmount` must not exceed `maxAmount` |
+
+All filters combine with AND (#147). Keep the same filters while following a cursor.
 
 **Response**
 ```json
@@ -259,7 +265,7 @@ Transaction list, newest first, optionally filtered by category. Keyset (cursor)
 ```
 `nextCursor` is `null` (and `hasMore` `false`) on the last page. There's no total count: counting would scan every matching row, which is what the cursor avoids.
 
-- `400` — validation problem if `pageSize` is out of range, or `cursor` is malformed, tampered with, or was issued to another user. Start again from the first page.
+- `400` — validation problem if `pageSize` or a filter is out of range, or `cursor` is malformed, tampered with, or was issued to another user. Start again from the first page.
 
 ### `GET /api/v1/transactions/summary`
 
