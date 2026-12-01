@@ -14,7 +14,7 @@ public partial class TransactionsViewModel : ObservableObject
 
     private readonly ApiService _apiService;
     private readonly TransactionCacheService _cacheService;
-    private int _currentPage;
+    private string? _nextCursor;
     private bool _suppressCategoryReload;
 
     public TransactionsViewModel(ApiService apiService, TransactionCacheService cacheService)
@@ -125,14 +125,15 @@ public partial class TransactionsViewModel : ObservableObject
         HasError = false;
         IsOffline = false;
         IsEmpty = false;
-        _currentPage = 1;
+        _nextCursor = null;
 
         var category = SelectedCategory == AllCategoriesOption ? null : SelectedCategory;
 
         try
         {
-            var result = await _apiService.GetTransactionsAsync(_currentPage, PageSize, category);
+            var result = await _apiService.GetTransactionsAsync(null, PageSize, category);
             Transactions = new ObservableCollection<TransactionResponse>(result.Items);
+            _nextCursor = result.NextCursor;
             HasMore = result.HasMore;
 
             // Only the unfiltered first page is cached - it's the most useful
@@ -186,10 +187,10 @@ public partial class TransactionsViewModel : ObservableObject
 
         try
         {
-            var result = await _apiService.GetTransactionsAsync(_currentPage + 1, PageSize, category);
+            var result = await _apiService.GetTransactionsAsync(_nextCursor, PageSize, category);
 
             foreach (var transaction in result.Items) Transactions.Add(transaction);
-            _currentPage = result.Page;
+            _nextCursor = result.NextCursor;
             HasMore = result.HasMore;
         }
         catch (Exception)

@@ -229,6 +229,7 @@ public static class ServiceExtensions
         services.AddSingleton<IKeyEncryptionKeyProvider, LocalKeyEncryptionKeyProvider>();
         services.AddSingleton<EnvelopeEncryptor>();
         services.AddSingleton<PlaidTokenProtector>();
+        services.AddSingleton<TransactionCursor>();
         services.AddScoped<SecretRewrapper>();
 
         // Webhooks (#118): verification keys are cached in memory; syncs are

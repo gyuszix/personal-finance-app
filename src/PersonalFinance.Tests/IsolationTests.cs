@@ -15,12 +15,12 @@ public class IsolationTests(TestWebApplicationFactory factory) : IClassFixture<T
         var aliceAccount = await alice.AddAccountAsync(balance: 1000m);
         await alice.AddTransactionAsync(aliceAccount, 50m);
 
-        var transactions = await bob.Client.GetFromJsonAsync<PagedResult<TransactionResponse>>("/api/v1/transactions");
+        var transactions = await bob.Client.GetFromJsonAsync<CursorPage<TransactionResponse>>("/api/v1/transactions");
         var summary = await bob.Client.GetFromJsonAsync<List<TransactionSummaryResponse>>("/api/v1/transactions/summary");
         var cashflow = await bob.Client.GetFromJsonAsync<CashflowResponse>("/api/v1/transactions/cashflow");
         var accounts = await bob.Client.GetFromJsonAsync<AccountsSummaryResponse>("/api/v1/accounts/summary");
 
-        Assert.Equal(0, transactions!.TotalCount);
+        Assert.Empty(transactions!.Items);
         Assert.Empty(summary!);
         Assert.Equal(0m, cashflow!.Expenses);
         Assert.Empty(accounts!.Accounts);

@@ -70,7 +70,7 @@ Migration `TransactionIndexesAndAccountForeignKeys`:
 
 | Index | Serves | Why this shape |
 |---|---|---|
-| `IX_Transactions_UserId_Date` on `(UserId, Date)` | Q1-Q5 and every insight | Equality column first, range/sort column second. One index answers "this user's rows", "in this date range" and "newest first" (Postgres scans a B-tree backwards for `DESC`, so no `DESC` index is needed) |
+| `IX_Transactions_UserId_Date_TransactionId` on `(UserId, Date, TransactionId)` | Q1-Q5 and every insight | Equality column first, range/sort column second. One index answers "this user's rows", "in this date range" and "newest first" (Postgres scans a B-tree backwards for `DESC`, so no `DESC` index is needed). `TransactionId` was added in #146: it's the list's tie-breaker, so the keyset cursor seeks to its position (Q1b) |
 | `IX_Accounts_UserId` | Q6, Q4's join, every `Accounts` read | Every account read is per user |
 | `IX_Transactions_AccountId` | Q7 | Comes with the new foreign key (below). Unlinking and FK cascade checks look up transactions by account |
 
@@ -135,3 +135,20 @@ superuser to create.
   `CREATE INDEX` then needs `IF NOT EXISTS`.
 - `RefreshTokens` is looked up by token value with no index at all. That's
   fixed in #115, which replaces the column with a unique hash.
+
+## Keyset pagination (#146)
+
+`GET /transactions` pages with a cursor on `(Date, TransactionId)` instead
+of `OFFSET`. The cursor is applied as a row-value comparison,
+`("Date", "TransactionId") < (@date, @id)`, which Postgres turns into an
+index condition (`SchemaIntegrityTests` pins down that EF still generates
+it). Same 1M-row data set, page 9 of a 500-row user:
+
+| # | Query | Plan | Buffers | Time |
+|---|---|---|---:|---:|
+| Q1b | cursor (#146) | Index Scan Backward, `ROW("Date", "TransactionId") < ROW(...)` in the index condition, stops after 51 rows | 62 | 2.1 ms |
+| Q1c | `OFFSET 400` (before) | Bitmap scan of all 500 of the user's rows + sort | 509 | 18.7 ms |
+
+The keyset cost is the same on page 1 and page 100. `OFFSET` reads and
+throws away every row before the page, so it grows with the page number,
+and the extra `COUNT(*)` it needed for `totalCount` is gone too.

@@ -10,6 +10,16 @@ come with a matching git tag (`vX.Y.Z`) and an entry here.
 
 ## [Unreleased]
 
+### Changed
+- `GET /transactions` uses keyset (cursor) pagination: pass the previous
+  page's `nextCursor` as `cursor`. The cursor is opaque, authenticated and
+  bound to the user, so a malformed, edited or borrowed one is a `400`.
+  Pages no longer shift or repeat rows when a sync lands mid-scroll, and
+  a deep page costs the same as the first. Replaces `page`; the response
+  drops `page`, `pageSize` and `totalCount`. The `(UserId, Date)` index
+  becomes `(UserId, Date, TransactionId)` so the cursor seeks to its
+  position (#146)
+
 ## [0.3.0] - 2026-11-17
 
 The Dashboard's insight cards and budgets (#85-#108), then the v0.3.0

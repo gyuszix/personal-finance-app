@@ -26,7 +26,7 @@ public class TransactionEndpointsTests(TestWebApplicationFactory factory) : ICla
     }
 
     [Fact]
-    public async Task List_PagesNewestFirst()
+    public async Task List_PagesNewestFirst_WithACursor()
     {
         var user = await TestUser.CreateAsync(factory);
         var account = await user.AddAccountAsync();
@@ -34,15 +34,136 @@ public class TransactionEndpointsTests(TestWebApplicationFactory factory) : ICla
         for (var i = 0; i < 5; i++)
             await user.AddTransactionAsync(account, i + 1, date: now.AddDays(-i));
 
-        var page1 = await user.Client.GetFromJsonAsync<PagedResult<TransactionResponse>>("/api/v1/transactions?page=1&pageSize=2");
-        var page3 = await user.Client.GetFromJsonAsync<PagedResult<TransactionResponse>>("/api/v1/transactions?page=3&pageSize=2");
+        var page1 = await PageAsync(user, "pageSize=2");
+        var page2 = await PageAsync(user, $"pageSize=2&cursor={page1.NextCursor}");
+        var page3 = await PageAsync(user, $"pageSize=2&cursor={page2.NextCursor}");
 
-        Assert.Equal(5, page1!.TotalCount);
         Assert.Equal([1m, 2m], page1.Items.Select(t => t.Amount));
         Assert.True(page1.HasMore);
-        Assert.Equal([5m], page3!.Items.Select(t => t.Amount));
+        Assert.Equal([3m, 4m], page2.Items.Select(t => t.Amount));
+        Assert.Equal([5m], page3.Items.Select(t => t.Amount));
         Assert.False(page3.HasMore);
+        Assert.Null(page3.NextCursor);
     }
+
+    [Fact]
+    public async Task List_ExactlyFullLastPage_HasNoNextCursor()
+    {
+        var user = await TestUser.CreateAsync(factory);
+        var account = await user.AddAccountAsync();
+        await user.AddTransactionAsync(account, 1m);
+        await user.AddTransactionAsync(account, 2m);
+
+        var page = await PageAsync(user, "pageSize=2");
+
+        Assert.Equal(2, page.Items.Count);
+        Assert.Null(page.NextCursor);
+    }
+
+    [Fact]
+    public async Task List_SameDateRows_AreNeitherSkippedNorRepeated()
+    {
+        // Plaid dates are days, so ties on Date are the normal case. The
+        // cursor has to break them on TransactionId.
+        var user = await TestUser.CreateAsync(factory);
+        var account = await user.AddAccountAsync();
+        var day = DateTime.UtcNow.Date;
+        var ids = new List<int>();
+        for (var i = 0; i < 7; i++)
+            ids.Add((await user.AddTransactionAsync(account, i + 1, date: day)).TransactionId);
+
+        var seen = new List<int>();
+        string? cursor = null;
+        do
+        {
+            var page = await PageAsync(user, cursor is null ? "pageSize=3" : $"pageSize=3&cursor={cursor}");
+            seen.AddRange(page.Items.Select(t => t.TransactionId));
+            cursor = page.NextCursor;
+        } while (cursor is not null);
+
+        Assert.Equal(ids.OrderDescending(), seen);
+    }
+
+    [Fact]
+    public async Task List_RowsAddedAboveTheCursor_DontShiftLaterPages()
+    {
+        // With OFFSET, a sync landing between page 1 and page 2 pushed a row
+        // from page 1 onto page 2, and the user saw it twice.
+        var user = await TestUser.CreateAsync(factory);
+        var account = await user.AddAccountAsync();
+        var now = DateTime.UtcNow;
+        for (var i = 0; i < 4; i++)
+            await user.AddTransactionAsync(account, i + 1, date: now.AddDays(-i - 1));
+
+        var page1 = await PageAsync(user, "pageSize=2");
+        await user.AddTransactionAsync(account, 99m, date: now);
+        var page2 = await PageAsync(user, $"pageSize=2&cursor={page1.NextCursor}");
+
+        Assert.Equal([3m, 4m], page2.Items.Select(t => t.Amount));
+    }
+
+    [Theory]
+    [InlineData("not-a-cursor")]
+    [InlineData("AAAA")]
+    public async Task List_RejectsAMalformedCursor(string cursor)
+    {
+        var user = await TestUser.CreateAsync(factory);
+
+        var response = await user.Client.GetAsync($"/api/v1/transactions?cursor={cursor}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task List_RejectsATamperedCursor()
+    {
+        var user = await TestUser.CreateAsync(factory);
+        var account = await user.AddAccountAsync();
+        await user.AddTransactionAsync(account, 1m);
+        await user.AddTransactionAsync(account, 2m);
+        var cursor = (await PageAsync(user, "pageSize=1")).NextCursor!;
+
+        var flipped = (cursor[^2] == 'A' ? 'B' : 'A');
+        var tampered = cursor[..^2] + flipped + cursor[^1];
+        var response = await user.Client.GetAsync($"/api/v1/transactions?cursor={tampered}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task List_RejectsAnotherUsersCursor()
+    {
+        var owner = await TestUser.CreateAsync(factory);
+        var other = await TestUser.CreateAsync(factory);
+        var account = await owner.AddAccountAsync();
+        await owner.AddTransactionAsync(account, 1m);
+        await owner.AddTransactionAsync(account, 2m);
+        var cursor = (await PageAsync(owner, "pageSize=1")).NextCursor!;
+
+        var response = await other.Client.GetAsync($"/api/v1/transactions?cursor={cursor}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task List_CursorWorksTogetherWithTheCategoryFilter()
+    {
+        var user = await TestUser.CreateAsync(factory);
+        var account = await user.AddAccountAsync();
+        var now = DateTime.UtcNow;
+        for (var i = 0; i < 4; i++)
+            await user.AddTransactionAsync(account, i + 1, category: i % 2 == 0 ? "TRAVEL" : "FOOD_AND_DRINK", date: now.AddDays(-i));
+
+        var page1 = await PageAsync(user, "pageSize=1&category=TRAVEL");
+        var page2 = await PageAsync(user, $"pageSize=1&category=TRAVEL&cursor={page1.NextCursor}");
+
+        Assert.Equal([1m], page1.Items.Select(t => t.Amount));
+        Assert.Equal([3m], page2.Items.Select(t => t.Amount));
+        Assert.False(page2.HasMore);
+    }
+
+    private static async Task<CursorPage<TransactionResponse>> PageAsync(TestUser user, string query) =>
+        (await user.Client.GetFromJsonAsync<CursorPage<TransactionResponse>>($"/api/v1/transactions?{query}"))!;
 
     [Fact]
     public async Task List_FiltersByCategory()
@@ -52,13 +173,13 @@ public class TransactionEndpointsTests(TestWebApplicationFactory factory) : ICla
         await user.AddTransactionAsync(account, 10m, category: "FOOD_AND_DRINK");
         await user.AddTransactionAsync(account, 20m, category: "TRAVEL");
 
-        var result = await user.Client.GetFromJsonAsync<PagedResult<TransactionResponse>>("/api/v1/transactions?category=TRAVEL");
+        var result = await user.Client.GetFromJsonAsync<CursorPage<TransactionResponse>>("/api/v1/transactions?category=TRAVEL");
 
         Assert.Equal([20m], result!.Items.Select(t => t.Amount));
     }
 
     [Theory]
-    [InlineData("page=0")]
+    [InlineData("pageSize=0")]
     [InlineData("pageSize=201")]
     public async Task List_RejectsOutOfRangePaging(string query)
     {
@@ -165,7 +286,7 @@ public class TransactionEndpointsTests(TestWebApplicationFactory factory) : ICla
         var response = await intruder.Client.DeleteAsync($"/api/v1/transactions/{transaction.TransactionId}");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        var stillThere = await owner.Client.GetFromJsonAsync<PagedResult<TransactionResponse>>("/api/v1/transactions");
+        var stillThere = await owner.Client.GetFromJsonAsync<CursorPage<TransactionResponse>>("/api/v1/transactions");
         Assert.Single(stillThere!.Items);
     }
 

@@ -9,8 +9,25 @@ EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING OFF, SUMMARY ON)
 SELECT t."TransactionId", t."AccountId", t."Amount", t."CategoryDetailed", t."CategoryPrimary", t."Date", t."Description", t."IsPending", t."PendingTransactionId", t."PlaidTransactionId", t."UserId"
 FROM "Transactions" AS t
 WHERE t."UserId" = :uid
+ORDER BY t."Date" DESC, t."TransactionId" DESC
+LIMIT 51;
+
+\echo '=== Q1b transaction list: a later page via the keyset cursor (#146) ==='
+EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING OFF, SUMMARY ON)
+SELECT t."TransactionId", t."AccountId", t."Amount", t."CategoryDetailed", t."CategoryPrimary", t."Date", t."Description", t."IsPending", t."PendingTransactionId", t."PlaidTransactionId", t."UserId"
+FROM "Transactions" AS t
+WHERE t."UserId" = :uid
+  AND (t."Date", t."TransactionId") < (SELECT "Date", "TransactionId" FROM "Transactions" WHERE "UserId" = :uid ORDER BY "Date" DESC, "TransactionId" DESC OFFSET 400 LIMIT 1)
+ORDER BY t."Date" DESC, t."TransactionId" DESC
+LIMIT 51;
+
+\echo '=== Q1c the same page the old way: OFFSET 400 ==='
+EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING OFF, SUMMARY ON)
+SELECT t."TransactionId", t."AccountId", t."Amount", t."CategoryDetailed", t."CategoryPrimary", t."Date", t."Description", t."IsPending", t."PendingTransactionId", t."PlaidTransactionId", t."UserId"
+FROM "Transactions" AS t
+WHERE t."UserId" = :uid
 ORDER BY t."Date" DESC
-LIMIT 50 OFFSET 0;
+LIMIT 50 OFFSET 400;
 
 \echo '=== Q2 transaction list filtered by category ==='
 EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING OFF, SUMMARY ON)

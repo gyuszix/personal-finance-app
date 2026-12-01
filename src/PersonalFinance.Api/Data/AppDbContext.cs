@@ -51,7 +51,9 @@ public class AppDbContext : IdentityDbContext<User>
 
         // Every read filters by user, almost all by a date range too, and the
         // list orders by date. Plans before/after in docs/DB_INDEXES.md (#113).
-        modelBuilder.Entity<Transaction>().HasIndex(t => new { t.UserId, t.Date });
+        // TransactionId is the list's tie-breaker, so the keyset cursor
+        // (#146) seeks to its position in this index instead of filtering.
+        modelBuilder.Entity<Transaction>().HasIndex(t => new { t.UserId, t.Date, t.TransactionId });
         modelBuilder.Entity<Account>().HasIndex(a => a.UserId);
         modelBuilder.Entity<Account>().HasIndex(a => a.PlaidItemId);
 

@@ -464,7 +464,7 @@ namespace PersonalFinance.Api.Migrations
                     b.HasIndex("PlaidTransactionId")
                         .IsUnique();
 
-                    b.HasIndex("UserId", "Date");
+                    b.HasIndex("UserId", "Date", "TransactionId");
 
                     b.ToTable("Transactions");
                 });
