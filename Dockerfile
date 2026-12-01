@@ -5,7 +5,7 @@
 # Built from the repo root: docker build -t personalfinance-api .
 
 # ── Build ─────────────────────────────────────────────────────────────────────
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 # Project files first, so the restore layer is cached until dependencies change.
@@ -20,7 +20,7 @@ RUN dotnet publish src/PersonalFinance.Api/PersonalFinance.Api.csproj \
       --configuration Release --no-restore --output /app /p:UseAppHost=false
 
 # ── Runtime ───────────────────────────────────────────────────────────────────
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 COPY --from=build /app ./
 
